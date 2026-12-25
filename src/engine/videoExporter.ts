@@ -227,8 +227,60 @@ export async function exportVideoOffline(params: {
   });
 }
 
+interface AndroidExportBridge {
+  beginSave(filename: string, mimeType: string): string;
+  appendSaveChunk(exportId: string, base64Chunk: string): boolean;
+  finishSave(exportId: string): string;
+  abortSave(exportId: string): void;
+}
+
+function getAndroidBridge(): AndroidExportBridge | undefined {
+  return (window as unknown as { AndroidBridge?: AndroidExportBridge }).AndroidBridge;
+}
+
+function readBlobChunkAsBase64(chunk: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? '');
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read export chunk.'));
+    reader.readAsDataURL(chunk);
+  });
+}
+
+async function saveViaAndroidBridge(
+  bridge: AndroidExportBridge,
+  blob: Blob,
+  filename: string,
+  mime: string
+): Promise<void> {
+  const exportId = bridge.beginSave(filename, mime);
+  const chunkSize = 512 * 1024;
+  try {
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+      const chunk = blob.slice(offset, Math.min(offset + chunkSize, blob.size));
+      const base64 = await readBlobChunkAsBase64(chunk);
+      if (!bridge.appendSaveChunk(exportId, base64)) {
+        throw new Error('Android storage write failed.');
+      }
+    }
+    bridge.finishSave(exportId);
+  } catch (err) {
+    bridge.abortSave(exportId);
+    throw err;
+  }
+}
+
 export function triggerDownload(content: Blob | string, filename: string, mime = 'text/plain'): void {
   const blob = typeof content === 'string' ? new Blob([content], { type: mime }) : content;
+  const bridge = getAndroidBridge();
+  if (bridge) {
+    void saveViaAndroidBridge(bridge, blob, filename, mime);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

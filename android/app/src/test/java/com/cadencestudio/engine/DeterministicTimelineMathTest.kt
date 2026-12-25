@@ -4,11 +4,14 @@ import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mock
 
 class DeterministicTimelineMathTest {
 
+    private val dummyUri: Uri = mock(Uri::class.java)
+
     private fun slide(id: String, name: String, locked: Double? = null) =
-        SlideInput(id = id, name = name, uri = Uri.EMPTY, lockedDurationSeconds = locked)
+        SlideInput(id = id, name = name, uri = dummyUri, lockedDurationSeconds = locked)
 
     @Test
     fun `timeline math preserves exact totalDuration and overlap`() {

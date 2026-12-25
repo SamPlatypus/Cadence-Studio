@@ -211,7 +211,7 @@ class Media3ExportEngine(private val context: Context) {
                     .setEffects(
                         Effects(
                             ImmutableList.of(),
-                            ImmutableList.of(Presentation.createForWidthAndHeight(width, height, layout))
+                            ImmutableList.of<Effect>(Presentation.createForWidthAndHeight(width, height, layout))
                         )
                     )
                     .build()
@@ -268,7 +268,7 @@ class Media3ExportEngine(private val context: Context) {
         val overlayEffect = SlideshowOverlayEffectBuilder.build(context, config, breakdown)
 
         return Composition.Builder(sequences.build())
-            .setEffects(Effects(ImmutableList.of(), ImmutableList.of(overlayEffect)))
+            .setEffects(Effects(ImmutableList.of(), ImmutableList.of<Effect>(overlayEffect)))
             .build()
     }
 
